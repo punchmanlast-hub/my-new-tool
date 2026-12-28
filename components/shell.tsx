@@ -70,7 +70,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <span className="sample-label">
             <FlaskConical size={14} />
-            Phase 2 • Free Stack
+            Phase 3 • Live Free Stack
           </span>
         </header>
         <main id="main-content" className="main">

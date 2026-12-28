@@ -4,15 +4,23 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import {
   Activity,
+  AlertTriangle,
   Check,
   CheckCheck,
   CircleDashed,
+  Database,
   LoaderCircle,
 } from "lucide-react"
 import { useWorkspace } from "./workspace"
 import { Button } from "./ui/button"
 import { adsFor } from "@/lib/fixtures"
-import { countries, platformLabel, stageIndex, stages } from "@/lib/model"
+import {
+  countries,
+  platformLabel,
+  sourceLabel,
+  stageIndex,
+  stages,
+} from "@/lib/model"
 
 export function Pipeline() {
   const params = useSearchParams()
@@ -30,9 +38,11 @@ export function Pipeline() {
         </Button>
       </div>
     )
+  const failed = run.status === "failed"
   const step = stageIndex(run, now)
-  const done = step === 4
-  const percent = step * 25
+  const done = !failed && (run.status === "done" || step === 4)
+  const percent = failed ? 100 : done ? 100 : Math.min(90, (step + 1) * 20)
+
   return (
     <>
       <div className="page-heading">
@@ -40,7 +50,7 @@ export function Pipeline() {
           <span className="tiny-line" /> SCAN ACTIVITY
         </div>
         <h1>Scan pipeline</h1>
-        <p>Follow each stage of the local sample run.</p>
+        <p>Live scrape, Decision Model classification, and Supabase auto-save status.</p>
       </div>
       <div className="pipeline-grid">
         <section className="panel pipeline-card">
@@ -49,32 +59,54 @@ export function Pipeline() {
               <Activity size={18} />
             </span>
             <h2>Pipeline progress</h2>
-            <span className={done ? "done" : "running"}>
-              {done ? "Ready" : "Running"}
+            <span className={failed ? "failed-pill" : done ? "done" : "running"}>
+              {failed ? "Failed" : done ? "Ready" : "Running"}
             </span>
           </div>
           <div className="progress-heading">
-            <strong>{done ? "Scan complete" : stages[step].title}</strong>
+            <strong>
+              {failed
+                ? "Scan encountered an error"
+                : done
+                  ? "Scan complete"
+                  : stages[step].title}
+            </strong>
             <b>{percent}%</b>
           </div>
           <progress
             max={100}
             value={percent}
-            aria-label="Sample pipeline progress"
+            aria-label="Scan pipeline progress"
           />
+          {failed && (
+            <div className="notice" role="alert" style={{ marginTop: "16px" }}>
+              <strong style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                <AlertTriangle size={15} /> {run.errorMessage || "Could not complete live scrape."}
+              </strong>
+              <p style={{ marginTop: "4px" }}>
+                You can retry from Scan workspace or use <strong>Free import</strong> to paste ad copy directly with 0 credits.
+              </p>
+            </div>
+          )}
           <ol className="steps">
             {stages.map((s, i) => (
               <li
                 key={s.title}
                 className={
-                  i < step || done ? "complete" : i === step ? "current" : ""
+                  failed
+                    ? ""
+                    : i < step || done
+                      ? "complete"
+                      : i === step
+                        ? "current"
+                        : ""
                 }
-                aria-current={!done && i === step ? "step" : undefined}
+                aria-current={!done && !failed && i === step ? "step" : undefined}
               >
                 <span className="step-icon">
-                  {i < step || done ? (
+                  {!failed && (i < step || done) ? (
                     <Check size={17} />
-                  ) : i === step ? (
+                  ) : !failed && i === step ? (
                     <LoaderCircle size={17} className="spin" />
                   ) : (
                     <CircleDashed size={16} />
@@ -88,7 +120,7 @@ export function Pipeline() {
             ))}
           </ol>
           <div aria-live="polite" className="sr-only">
-            {done ? "Sample scan ready." : stages[step].title}
+            {failed ? "Scan failed." : done ? "Scan ready." : stages[step].title}
           </div>
         </section>
         <aside className="panel scan-summary">
@@ -99,7 +131,7 @@ export function Pipeline() {
               ["Country", countries[run.country]],
               ["Platform", platformLabel(run.platform)],
               ["Requested limit", run.limit + " ads"],
-              ["Data source", "Bundled samples"],
+              ["Data source", sourceLabel(run.source)],
               ...(done ? [["Results", adsFor(run).length + " creatives"]] : []),
             ].map(([k, v]) => (
               <div key={k}>
@@ -108,6 +140,11 @@ export function Pipeline() {
               </div>
             ))}
           </dl>
+          {run.supabaseSaved && (
+            <p className="supabase-badge">
+              <Database size={14} /> Saved to Supabase (24h cache active)
+            </p>
+          )}
           {run.sourceUrl && (
             <p className="target-url">
               Requested library link
@@ -122,9 +159,13 @@ export function Pipeline() {
                 Open ad overview
               </Link>
             </Button>
+          ) : failed ? (
+            <Button asChild variant="outline">
+              <Link href="/">Back to Scan workspace</Link>
+            </Button>
           ) : (
             <p className="muted">
-              Your overview opens for review when the sample stages finish.
+              Fetching live ads and scoring hooks, offers, and CTAs…
             </p>
           )}
         </aside>

@@ -192,10 +192,14 @@ export const seedRuns: Scan[] = [
   },
 ]
 
-export const adsFor = (run: Scan) =>
-  fixtures
+export const adsFor = (run: Scan) => {
+  if (Array.isArray(run.ads) && run.ads.length > 0) {
+    return run.ads.slice(0, run.limit)
+  }
+  return fixtures
     .filter((a) => run.platform === "both" || a.platform === run.platform)
     .slice(0, run.limit)
+}
 export function sortAds(ads: Creative[], sort: SortKey) {
   return [...ads].sort((a, b) => {
     if (sort === "hook") return b.score - a.score

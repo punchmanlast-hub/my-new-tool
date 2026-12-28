@@ -1447,3 +1447,217 @@ dd {
     transition: none !important;
   }
 }
+
+
+/* === Phase 3 Upgrades: Live API, Alerts, Binary Flags, Theme-Matched Import & Compare === */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inline-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #396344;
+  font-weight: 600;
+}
+.supabase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #396344 !important;
+  background: #eaf3e5;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.8rem !important;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.failed-pill {
+  font-size: 0.73rem;
+  font-weight: 600;
+  border-radius: 30px;
+  padding: 3px 8px;
+  color: #8c2624;
+  background: #fde8e8;
+  margin-left: auto;
+}
+.external-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+}
+.flag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.flag-on,
+.flag-off {
+  font: 600 0.68rem/1.3 ui-monospace, Consolas, monospace;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.flag-on {
+  background: #e9f5d9;
+  color: #2f5420;
+  border: 1px solid #c7dfa8;
+}
+.flag-off {
+  background: #f2f4f1;
+  color: #7a877d;
+  border: 1px solid #e3e8e2;
+}
+.scaling-tag {
+  background: #fff3d6;
+  color: #7a5200;
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.status-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #cfe0c7;
+  background: #f2f7ee;
+  color: #2c4a2e;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 6px 11px;
+}
+.status-pills button[aria-pressed="true"] {
+  background: #20392b;
+  color: #cefa72;
+  border-color: #20392b;
+}
+.field-textarea {
+  border: 1px solid #cfd9cf;
+  border-radius: 7px;
+  background: #fff;
+  width: 100%;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 0.86rem;
+  resize: vertical;
+}
+.upload-dropzone {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  text-align: center;
+  border: 2px dashed #b9c9b7;
+  border-radius: 12px;
+  background: #f6f9f4;
+  padding: 36px 20px;
+  color: #2c4531;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.upload-dropzone:hover {
+  border-color: #478239;
+  background: #eef5ea;
+}
+.upload-dropzone span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.data-table th {
+  text-align: left;
+  padding: 12px 14px;
+  background: #f3f6f1;
+  color: #425546;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--line);
+}
+.data-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #edf1ec;
+  vertical-align: middle;
+}
+.compare-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.vs-badge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #eaf3e5;
+  color: #20392b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.adapt-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.adapt-grid {
+  display: grid;
+  gap: 10px;
+}
+.adapt-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.adapt-angle {
+  display: inline-block;
+  font: 600 0.7rem/1.3 ui-monospace, Consolas, monospace;
+  text-transform: uppercase;
+  color: #396344;
+  background: #eaf3e5;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.adapt-card strong {
+  display: block;
+  font-size: 0.96rem;
+  margin-bottom: 4px;
+}
+@media (max-width: 700px) {
+  .compare-inputs,
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .vs-badge {
+    margin: 0 auto;
+  }
+}

@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import { ArrowLeftRight, Play } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { ArrowLeftRight, LoaderCircle, Play, Search, Trophy } from "lucide-react"
+import { Button } from "./ui/button"
 import type { ScoredAd } from "@/lib/decision-engine"
 
 interface BrandStats {
@@ -11,17 +12,20 @@ interface BrandStats {
   offerPct: number
   promoPct: number
   problemPct: number
+  winners: number
   topCta: string
+  source: string
 }
 
-function computeStats(brand: string, ads: ScoredAd[]): BrandStats {
+function computeStats(brand: string, ads: ScoredAd[], source: string): BrandStats {
   const total = ads.length || 1
-  const avgHook = Math.round(ads.reduce((s, a) => s + a.hookScore100, 0) / total)
-  const offerPct = Math.round((ads.filter((a) => a.binaryFlags.isOffer === 1).length / total) * 100)
-  const promoPct = Math.round((ads.filter((a) => a.binaryFlags.isPromo === 1).length / total) * 100)
-  const problemPct = Math.round((ads.filter((a) => a.binaryFlags.isProblemSolution === 1).length / total) * 100)
+  const avgHook = Math.round(ads.reduce((s, a) => s + (a.hookScore100 ?? Math.round(a.score * 10)), 0) / total)
+  const offerPct = Math.round((ads.filter((a) => a.binaryFlags?.isOffer === 1).length / total) * 100)
+  const promoPct = Math.round((ads.filter((a) => a.binaryFlags?.isPromo === 1).length / total) * 100)
+  const problemPct = Math.round((ads.filter((a) => a.binaryFlags?.isProblemSolution === 1).length / total) * 100)
+  const winners = ads.filter((a) => a.active && a.days >= 60).length
   const topCta = ads[0]?.cta || "Learn More"
-  return { brand, total: ads.length, avgHook, offerPct, promoPct, problemPct, topCta }
+  return { brand, total: ads.length, avgHook, offerPct, promoPct, problemPct, winners, topCta, source }
 }
 
 export function CompareBrands() {
@@ -31,76 +35,158 @@ export function CompareBrands() {
   const [statsA, setStatsA] = useState<BrandStats | null>(null)
   const [statsB, setStatsB] = useState<BrandStats | null>(null)
 
-  async function runComparison() {
+  async function runComparison(e: FormEvent) {
+    e.preventDefault()
+    if (!brandA.trim() || !brandB.trim() || loading) return
     setLoading(true)
     try {
       const [resA, resB] = await Promise.all([
         fetch("/api/scrape", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ brand: brandA, platform: "both", limit: 20 }),
+          body: JSON.stringify({ brand: brandA.trim(), platform: "both", limit: 50 }),
         }).then((r) => r.json()),
         fetch("/api/scrape", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ brand: brandB, platform: "both", limit: 20 }),
+          body: JSON.stringify({ brand: brandB.trim(), platform: "both", limit: 50 }),
         }).then((r) => r.json()),
       ])
-      setStatsA(computeStats(brandA, resA.ads || []))
-      setStatsB(computeStats(brandB, resB.ads || []))
+      setStatsA(computeStats(brandA.trim(), resA.ads || [], resA.source || "demo-fallback"))
+      setStatsB(computeStats(brandB.trim(), resB.ads || [], resB.source || "demo-fallback"))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div style={{ display: "grid", gap: "20px", maxWidth: "960px" }}>
-      <div>
-        <h1 style={{ fontSize: "24px", fontWeight: 700, margin: 0 }}>Competitor Head-to-Head Comparison</h1>
-        <p style={{ opacity: 0.75, marginTop: "4px" }}>
-          Compare two brands side-by-side on Hook Score, Offer/Promo mix, Problem-Solution ratio, and Top CTA.
+    <>
+      <div className="page-heading">
+        <div className="eyebrow">
+          <span className="tiny-line" /> HEAD-TO-HEAD BENCHMARK
+        </div>
+        <h1>Compare brands</h1>
+        <p>
+          Benchmark two competitors side-by-side on Hook Score, Offer/Promo mix, Problem–Solution share, and Evergreen Winners.
         </p>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-        <input value={brandA} onChange={(e) => setBrandA(e.target.value)} placeholder="Brand A" style={{ padding: "10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.3)", flex: 1 }} />
-        <ArrowLeftRight size={18} />
-        <input value={brandB} onChange={(e) => setBrandB(e.target.value)} placeholder="Brand B" style={{ padding: "10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.3)", flex: 1 }} />
-        <button
-          onClick={runComparison}
-          disabled={loading}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 18px",
-            borderRadius: "8px",
-            background: "#4f46e5",
-            color: "#fff",
-            fontWeight: 600,
-            border: "none",
-            cursor: "pointer",
-          }}
-        >
-          <Play size={16} /> {loading ? "Comparing..." : "Compare Now"}
-        </button>
-      </div>
+      <section className="panel scan-panel">
+        <div className="scan-head">
+          <div className="scan-icon">
+            <ArrowLeftRight size={22} />
+          </div>
+          <div>
+            <h2>Select two competitors</h2>
+            <p>Uses 24h Supabase cache when available to keep Apify usage at 0 credits.</p>
+          </div>
+          <div className="scope-art" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <span />
+          </div>
+        </div>
+        <form onSubmit={runComparison} className="scan-form">
+          <div className="compare-inputs">
+            <label className="field">
+              Competitor A
+              <span className="input-wrap">
+                <Search size={16} />
+                <input
+                  value={brandA}
+                  onChange={(e) => setBrandA(e.target.value)}
+                  placeholder="e.g. Gymshark"
+                  required
+                />
+              </span>
+            </label>
+            <div className="vs-badge" aria-hidden="true">VS</div>
+            <label className="field">
+              Competitor B
+              <span className="input-wrap">
+                <Search size={16} />
+                <input
+                  value={brandB}
+                  onChange={(e) => setBrandB(e.target.value)}
+                  placeholder="e.g. Alo Yoga"
+                  required
+                />
+              </span>
+            </label>
+          </div>
+          <div className="form-foot">
+            <span className="sample-hint">
+              <span className="status-dot" />
+              Live API + Decision Model scoring
+            </span>
+            <Button variant="lime" type="submit" disabled={loading}>
+              {loading ? <LoaderCircle size={15} className="spin" /> : <Play size={15} fill="currentColor" />}
+              {loading ? "Comparing…" : "Compare Now"}
+            </Button>
+          </div>
+        </form>
+      </section>
 
       {statsA && statsB && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-          {[statsA, statsB].map((st) => (
-            <div key={st.brand} style={{ padding: "20px", borderRadius: "12px", border: "1px solid rgba(148,163,184,0.25)", display: "grid", gap: "10px" }}>
-              <h2 style={{ margin: 0, fontSize: "20px" }}>{st.brand}</h2>
-              <div>Ads Analyzed: <strong>{st.total}</strong></div>
-              <div>Avg Hook Score: <strong>{st.avgHook}/100</strong></div>
-              <div>Offer Ads: <strong>{st.offerPct}%</strong></div>
-              <div>Promo / Discount Ads: <strong>{st.promoPct}%</strong></div>
-              <div>Problem–Solution Ads: <strong>{st.problemPct}%</strong></div>
-              <div>Top CTA: <strong>{st.topCta}</strong></div>
-            </div>
-          ))}
-        </div>
+        <section className="highlights">
+          <div className="compare-grid">
+            {[statsA, statsB].map((st, idx) => {
+              const other = idx === 0 ? statsB : statsA
+              const hookLead = st.avgHook >= other.avgHook
+              return (
+                <article key={st.brand} className="panel scan-summary">
+                  <div className="panel-title">
+                    <h2>{st.brand}</h2>
+                    {hookLead && (
+                      <span className="win-tag">
+                        <Trophy size={12} /> Hook Leader
+                      </span>
+                    )}
+                  </div>
+                  <p className="muted" style={{ marginTop: "4px" }}>
+                    {st.total} ads analyzed · {st.source}
+                  </p>
+                  <div className="score-row" style={{ marginTop: "14px" }}>
+                    <div>
+                      <span>Avg Hook Score</span>
+                      <strong>
+                        {st.avgHook}
+                        <small>/100</small>
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Evergreen Winners</span>
+                      <strong>
+                        {st.winners}
+                        <small>60d+</small>
+                      </strong>
+                    </div>
+                  </div>
+                  <dl className="detail-facts" style={{ marginTop: "14px" }}>
+                    <div>
+                      <dt>Offer ads</dt>
+                      <dd>{st.offerPct}%</dd>
+                    </div>
+                    <div>
+                      <dt>Promo / Discount ads</dt>
+                      <dd>{st.promoPct}%</dd>
+                    </div>
+                    <div>
+                      <dt>Problem–Solution ads</dt>
+                      <dd>{st.problemPct}%</dd>
+                    </div>
+                    <div>
+                      <dt>Top CTA</dt>
+                      <dd>{st.topCta}</dd>
+                    </div>
+                  </dl>
+                </article>
+              )
+            })}
+          </div>
+        </section>
       )}
-    </div>
+    </>
   )
 }

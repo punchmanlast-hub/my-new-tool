@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { Download, FileUp, Sparkles, Upload } from "lucide-react"
+import { ChevronDown, Download, FileUp, Sparkles, Upload } from "lucide-react"
+import { Button } from "./ui/button"
 import { adsToCSV, classifyAndScoreAd, type RawAdInput, type ScoredAd } from "@/lib/decision-engine"
 
 export function ManualImport() {
@@ -33,7 +34,7 @@ export function ManualImport() {
     setResults((prev) => [scored, ...prev])
     setHeadline("")
     setPrimaryText("")
-    setStatus("Analyzed with 0-cost Decision Model.")
+    setStatus("Scored instantly with the 0-cost Decision Model.")
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -55,7 +56,6 @@ export function ManualImport() {
           daysActive: Number(item.daysActive || 14),
         }))
       } else {
-        // Simple CSV parser (headline,primaryText,cta,platform,format)
         const lines = text.split(/\r?\n/).filter((l) => l.trim())
         const dataLines = lines.slice(1)
         rawList = dataLines.map((line) => {
@@ -85,116 +85,192 @@ export function ManualImport() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `ad-intelligence-export-${Date.now()}.csv`
+    a.download = `signaldesk-import-export-${Date.now()}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
 
   return (
-    <div style={{ display: "grid", gap: "20px", maxWidth: "1100px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+    <>
+      <div className="section-heading overview-heading">
         <div>
-          <h1 style={{ fontSize: "24px", fontWeight: 700, margin: 0 }}>Free Ad Import & Manual Analyzer</h1>
-          <p style={{ opacity: 0.75, marginTop: "4px" }}>
-            Zero-credit backup: Paste ads from Meta Ad Library / Google Transparency Center or upload JSON/CSV for instant Decision Model scoring.
+          <div className="eyebrow">
+            <span className="tiny-line" /> ZERO-CREDIT BACKUP
+          </div>
+          <h1>Free ad import</h1>
+          <p>
+            Paste ads from Meta Ad Library or Google Transparency Center, or bulk upload JSON/CSV for instant Decision Model scoring.
           </p>
         </div>
         {results.length > 0 && (
-          <button
-            onClick={downloadCSV}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "10px 16px",
-              borderRadius: "8px",
-              background: "#10b981",
-              color: "#fff",
-              fontWeight: 600,
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            <Download size={16} /> Export CSV ({results.length})
-          </button>
+          <Button variant="lime" onClick={downloadCSV}>
+            <Download size={15} /> Export CSV ({results.length})
+          </Button>
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-        <div style={{ padding: "18px", borderRadius: "12px", border: "1px solid rgba(148,163,184,0.25)", display: "grid", gap: "10px" }}>
-          <strong style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <Sparkles size={16} /> Paste Single Ad Copy
-          </strong>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
-            <input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Brand name" style={{ padding: "8px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.3)" }} />
-            <select value={platform} onChange={(e) => setPlatform(e.target.value as "meta" | "google")} style={{ padding: "8px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.3)" }}>
-              <option value="meta">Meta Ads</option>
-              <option value="google">Google Ads</option>
-            </select>
-            <select value={format} onChange={(e) => setFormat(e.target.value as "video" | "image" | "carousel")} style={{ padding: "8px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.3)" }}>
-              <option value="video">Video</option>
-              <option value="image">Static Image</option>
-              <option value="carousel">Carousel</option>
-            </select>
+      <div className="scan-grid">
+        <section className="panel scan-panel">
+          <div className="scan-head">
+            <div className="scan-icon">
+              <Sparkles size={22} />
+            </div>
+            <div>
+              <h2>Paste single ad copy</h2>
+              <p>Instant binary classification, Hook Score (0–100), and CTA grading.</p>
+            </div>
+            <div className="scope-art" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <span />
+            </div>
           </div>
-          <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Ad Headline / Hook" style={{ padding: "8px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.3)" }} />
-          <textarea value={primaryText} onChange={(e) => setPrimaryText(e.target.value)} rows={4} placeholder="Paste full ad copy here..." style={{ padding: "8px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.3)" }} />
-          <input value={cta} onChange={(e) => setCta(e.target.value)} placeholder="CTA (e.g. Shop Now, Claim 20% Off)" style={{ padding: "8px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.3)" }} />
-          <button onClick={analyzeSingle} style={{ padding: "10px", borderRadius: "8px", background: "#4f46e5", color: "#fff", fontWeight: 600, border: "none", cursor: "pointer" }}>
-            Run Decision Model (Free)
-          </button>
-        </div>
+          <div className="scan-form">
+            <div className="form-controls">
+              <label className="field">
+                Brand
+                <input
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  placeholder="e.g. Gymshark"
+                />
+              </label>
+              <label className="field">
+                Platform
+                <span className="select-wrap">
+                  <select
+                    value={platform}
+                    onChange={(e) => setPlatform(e.target.value as "meta" | "google")}
+                  >
+                    <option value="meta">Meta Ads</option>
+                    <option value="google">Google Ads</option>
+                  </select>
+                  <ChevronDown size={14} />
+                </span>
+              </label>
+              <label className="field">
+                Format
+                <span className="select-wrap">
+                  <select
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value as "video" | "image" | "carousel")}
+                  >
+                    <option value="video">Video</option>
+                    <option value="image">Static</option>
+                    <option value="carousel">Carousel</option>
+                  </select>
+                  <ChevronDown size={14} />
+                </span>
+              </label>
+            </div>
+            <label className="field">
+              Ad headline / hook
+              <input
+                value={headline}
+                onChange={(e) => setHeadline(e.target.value)}
+                placeholder="e.g. Stop wasting money on overpriced gear"
+              />
+            </label>
+            <label className="field">
+              Primary ad copy
+              <textarea
+                value={primaryText}
+                onChange={(e) => setPrimaryText(e.target.value)}
+                rows={4}
+                placeholder="Paste the full ad body copy here…"
+                className="field-textarea"
+              />
+            </label>
+            <label className="field">
+              Call to action (CTA)
+              <input
+                value={cta}
+                onChange={(e) => setCta(e.target.value)}
+                placeholder="e.g. Shop Now, Claim 25% Off"
+              />
+            </label>
+            <div className="form-foot">
+              <span className="sample-hint">
+                <span className="status-dot" />
+                0 API credits used
+              </span>
+              <Button variant="lime" type="button" onClick={analyzeSingle}>
+                <Sparkles size={15} /> Run Decision Model
+              </Button>
+            </div>
+          </div>
+        </section>
 
-        <div style={{ padding: "18px", borderRadius: "12px", border: "1px solid rgba(148,163,184,0.25)", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}>
+        <section className="panel pipeline-card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
           <div>
-            <strong style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <FileUp size={16} /> Bulk Upload JSON / CSV
-            </strong>
-            <p style={{ fontSize: "13px", opacity: 0.75, marginTop: "6px" }}>
-              Upload exported Apify JSON or a CSV file with columns: <code>headline,primaryText,cta,platform,format</code>.
+            <div className="panel-title">
+              <span className="icon-square">
+                <FileUp size={18} />
+              </span>
+              <h2>Bulk upload JSON / CSV</h2>
+            </div>
+            <p className="muted" style={{ marginTop: "10px" }}>
+              Upload an exported Apify JSON dataset or a CSV file with columns:{" "}
+              <code>headline,primaryText,cta,platform,format</code>.
             </p>
           </div>
-          <label style={{ border: "2px dashed rgba(148,163,184,0.4)", borderRadius: "10px", padding: "32px", textAlign: "center", cursor: "pointer" }}>
-            <Upload size={24} style={{ margin: "0 auto 8px" }} />
-            <div>Click to upload .JSON or .CSV</div>
+          <label className="upload-dropzone">
+            <Upload size={26} />
+            <strong>Click to choose .JSON or .CSV</strong>
+            <span>Processed 100% locally in your browser</span>
             <input type="file" accept=".json,.csv" onChange={handleFileUpload} style={{ display: "none" }} />
           </label>
-          {status && <div style={{ fontSize: "13px", color: "#10b981", fontWeight: 600 }}>{status}</div>}
-        </div>
+          {status && <p className="done" style={{ alignSelf: "flex-start" }}>{status}</p>}
+        </section>
       </div>
 
       {results.length > 0 && (
-        <div style={{ overflowX: "auto", border: "1px solid rgba(148,163,184,0.25)", borderRadius: "12px" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-            <thead>
-              <tr style={{ textAlign: "left", borderBottom: "1px solid rgba(148,163,184,0.25)" }}>
-                <th style={{ padding: "10px" }}>Platform</th>
-                <th style={{ padding: "10px" }}>Hook / Headline</th>
-                <th style={{ padding: "10px" }}>Category</th>
-                <th style={{ padding: "10px" }}>Binary (O/P/PS)</th>
-                <th style={{ padding: "10px" }}>Hook Score</th>
-                <th style={{ padding: "10px" }}>Offer</th>
-                <th style={{ padding: "10px" }}>CTA</th>
-              </tr>
-            </thead>
-            <tbody>
-              {results.map((ad) => (
-                <tr key={ad.id} style={{ borderBottom: "1px solid rgba(148,163,184,0.12)" }}>
-                  <td style={{ padding: "10px", textTransform: "uppercase", fontWeight: 600 }}>{ad.platform}</td>
-                  <td style={{ padding: "10px", maxWidth: "280px" }}>{ad.hook}</td>
-                  <td style={{ padding: "10px" }}>{ad.category}</td>
-                  <td style={{ padding: "10px", fontFamily: "monospace" }}>
-                    {ad.binaryFlags.isOffer}/{ad.binaryFlags.isPromo}/{ad.binaryFlags.isProblemSolution}
-                  </td>
-                  <td style={{ padding: "10px", fontWeight: 700 }}>{ad.hookScore100}/100</td>
-                  <td style={{ padding: "10px" }}>{ad.offer}</td>
-                  <td style={{ padding: "10px" }}>{ad.cta} ({ad.ctaGrade})</td>
+        <section className="highlights">
+          <div className="section-heading">
+            <div>
+              <h2>
+                Scored ads <span className="count">{results.length}</span>
+              </h2>
+              <p>Binary flags (Offer / Promo / Problem–Solution), Hook Score, and CTA Grade.</p>
+            </div>
+          </div>
+          <div className="panel table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Platform</th>
+                  <th>Hook / Headline</th>
+                  <th>Category</th>
+                  <th>Binary (O/P/PS)</th>
+                  <th>Hook Score</th>
+                  <th>Offer</th>
+                  <th>CTA</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {results.map((ad) => (
+                  <tr key={ad.id}>
+                    <td><span className="count">{ad.platform.toUpperCase()}</span></td>
+                    <td style={{ maxWidth: "280px" }}><strong>{ad.hook}</strong></td>
+                    <td>{ad.category}</td>
+                    <td>
+                      <div className="flag-row">
+                        <span className={ad.binaryFlags.isOffer ? "flag-on" : "flag-off"}>O:{ad.binaryFlags.isOffer}</span>
+                        <span className={ad.binaryFlags.isPromo ? "flag-on" : "flag-off"}>P:{ad.binaryFlags.isPromo}</span>
+                        <span className={ad.binaryFlags.isProblemSolution ? "flag-on" : "flag-off"}>PS:{ad.binaryFlags.isProblemSolution}</span>
+                      </div>
+                    </td>
+                    <td><strong>{ad.hookScore100}/100</strong></td>
+                    <td>{ad.offer}</td>
+                    <td>{ad.cta} <span className="done">{ad.ctaGrade}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
-    </div>
+    </>
   )
 }

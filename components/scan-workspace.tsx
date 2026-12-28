@@ -40,7 +40,7 @@ export function ScanWorkspace() {
   const [error, setError] = useState("")
   const [expanded, setExpanded] = useState(false)
   const [starting, setStarting] = useState(false)
-  const completed = runs.find((run) => stageIndex(run, now) === 4)!
+  const completed = runs.find((run) => run.status !== "failed" && stageIndex(run, now) === 4) ?? runs[0]
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (starting || !loaded) return
@@ -183,7 +183,7 @@ export function ScanWorkspace() {
             <div className="form-foot">
               <span className="sample-hint">
                 <span className="status-dot" />
-                Local preview
+                Live API + 24h Supabase cache
               </span>
               <Button
                 variant="lime"

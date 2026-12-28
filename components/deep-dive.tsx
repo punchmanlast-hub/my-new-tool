@@ -1,10 +1,11 @@
 "use client"
 
 import { useRef, useState, type FormEvent } from "react"
-import { CalendarDays, ChevronLeft, ChevronRight, Sparkles } from "lucide-react"
+import { CalendarDays, ChevronLeft, ChevronRight, LoaderCircle, Sparkles } from "lucide-react"
 import { Artwork } from "./creative-card"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet"
 import { Button } from "./ui/button"
+import { gradeCta, inferBinaryFlags } from "@/lib/decision-engine"
 import {
   dateLabel,
   formatLabel,
@@ -24,7 +25,7 @@ function Media({ ad }: { ad: Creative }) {
         playsInline
         preload="metadata"
         poster={`/creatives/${ad.poster}.webp`}
-        aria-label={`Sample motion creative: ${ad.title}`}
+        aria-label={`Motion creative: ${ad.title}`}
       >
         <source src={`/creatives/${ad.video}.mp4`} type="video/mp4" />
         Your browser cannot play this video.
@@ -59,88 +60,116 @@ function Media({ ad }: { ad: Creative }) {
   )
 }
 
-const sampleHooks: Record<string, [string, string, string]> = {
-  daypack: [
-    "A whole workday in one bag.",
-    "Less bulk on the morning commute.",
-    "What do you actually carry to work?",
-  ],
-  ridge: [
-    "Clock out. Step outside.",
-    "One bag from station to summit.",
-    "Your next weekend starts on this trail.",
-  ],
-  sling: [
-    "Three essentials. One sling.",
-    "Give your pockets a day off.",
-    "One strap, two ways to wear it.",
-  ],
-  cubes: [
-    "Build a kit that packs together.",
-    "See the bundle, piece by piece.",
-    "Pack for the trip in three steps.",
-  ],
-  studio: [
-    "It started with this prototype.",
-    "The detail we changed three times.",
-    "Follow the stitch that holds it together.",
-  ],
-  tote: [
-    "What fits in a commuter’s tote?",
-    "Unpack a real workday.",
-    "Which pocket gets the most use?",
-  ],
+interface AdaptVariation {
+  angle: string
+  hook: string
+  body: string
+  cta: string
 }
-function Adaptation({ ad }: { ad: Creative }) {
+
+function Adaptation({ ad, competitorBrand }: { ad: Creative; competitorBrand: string }) {
   const [brand, setBrand] = useState("")
-  const [name, setName] = useState("")
-  function adapt(e: FormEvent) {
+  const [loading, setLoading] = useState(false)
+  const [source, setSource] = useState("")
+  const [note, setNote] = useState("")
+  const [variations, setVariations] = useState<AdaptVariation[]>([])
+  const [targetName, setTargetName] = useState("")
+
+  async function adapt(e: FormEvent) {
     e.preventDefault()
-    if (brand.trim()) setName(brand.trim())
+    const trimmed = brand.trim()
+    if (!trimmed || loading) return
+    setLoading(true)
+    setNote("")
+    try {
+      const res = await fetch("/api/adapt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userBrand: trimmed,
+          competitorBrand,
+          ad: {
+            title: ad.title,
+            hook: ad.hook,
+            copy: ad.copy,
+            offer: ad.offer,
+            cta: ad.cta,
+            category: ad.category,
+            platform: ad.platform,
+            format: ad.format,
+          },
+        }),
+      })
+      const data = (await res.json()) as {
+        variations?: AdaptVariation[]
+        source?: string
+        note?: string
+      }
+      setTargetName(trimmed)
+      setSource(data.source === "gemini-free-tier" ? "Gemini Free Tier AI" : "Smart Template Engine")
+      setNote(data.note || "")
+      setVariations(Array.isArray(data.variations) ? data.variations : [])
+    } catch {
+      setNote("Could not reach adaptation API. Please try again.")
+    } finally {
+      setLoading(false)
+    }
   }
+
   return (
     <section className="adapt">
       <div className="panel-title">
         <Sparkles size={17} />
-        <h3>Adapt for My Brand</h3>
+        <h3>Adapt for My Brand (Gemini AI)</h3>
       </div>
-      <p>Try three sample concepts with your brand name.</p>
+      <p>Generate 3 ready-to-test hooks, ad copy angles, and CTAs tailored for your brand.</p>
       <form onSubmit={adapt}>
         <label className="field">
-          Your brand
+          Your brand name
           <input
             value={brand}
             required
             maxLength={80}
             onChange={(e) => setBrand(e.target.value)}
-            placeholder="Your brand name"
+            placeholder="e.g. Apex Gear"
           />
         </label>
-        <Button type="submit" variant="lime" disabled={!brand.trim()}>
-          <Sparkles size={15} />
-          Adapt for My Brand
+        <Button type="submit" variant="lime" disabled={!brand.trim() || loading}>
+          {loading ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
+          {loading ? "Generating…" : "Adapt for My Brand"}
         </Button>
       </form>
-      {name && (
+      {note && <p className="small-muted" style={{ marginTop: "10px" }}>{note}</p>}
+      {variations.length > 0 && (
         <div className="adapt-results" aria-live="polite">
-          <h4>Sample variations for {name}</h4>
-          <ol>
-            {ad.variations.map((line, i) => (
-              <li key={line}>
-                <strong>
-                  {name} · {sampleHooks[ad.id][i]}
-                </strong>
-                <p>{line}</p>
-              </li>
+          <div className="adapt-meta">
+            <h4>Variations for {targetName}</h4>
+            <span className="done">{source}</span>
+          </div>
+          <div className="adapt-grid">
+            {variations.map((v, i) => (
+              <div className="adapt-card" key={`${v.angle}-${i}`}>
+                <span className="adapt-angle">{v.angle}</span>
+                <strong>“{v.hook}”</strong>
+                <p>{v.body}</p>
+                <div className="cta-label">
+                  CTA <b>{v.cta}</b>
+                </div>
+              </div>
             ))}
-          </ol>
+          </div>
         </div>
       )}
     </section>
   )
 }
+
 function Breakdown({ ad, run }: { ad: Creative; run: Scan }) {
   const risk = { low: "Low", med: "Medium", high: "High" }[ad.risk]
+  const flags = ad.binaryFlags ?? inferBinaryFlags(`${ad.title} ${ad.hook} ${ad.copy} ${ad.offer}`)
+  const hook100 = ad.hookScore100 ?? Math.round(ad.score * 10)
+  const ctaGrade = ad.ctaGrade ?? gradeCta(ad.cta)
+
   return (
     <>
       <div className="sheet-heading">
@@ -149,7 +178,7 @@ function Breakdown({ ad, run }: { ad: Creative; run: Scan }) {
         </div>
         <SheetTitle>{ad.title}</SheetTitle>
         <SheetDescription>
-          {platformLabel(ad.platform)} · {ad.category} · Sample creative
+          {platformLabel(ad.platform)} · {ad.category} · {ad.brand || run.brand}
         </SheetDescription>
       </div>
       <div className="detail-grid">
@@ -163,24 +192,29 @@ function Breakdown({ ad, run }: { ad: Creative; run: Scan }) {
           <h3>Ad copy</h3>
           <p>{ad.copy}</p>
           <div className="cta-label">
-            CTA <b>{ad.cta}</b>
+            CTA <b>{ad.cta}</b> <span className="done">Grade {ctaGrade}</span>
           </div>
         </section>
         <section className="analysis">
           <h3>
             <Sparkles size={18} />
-            AI breakdown
+            Decision Model breakdown
           </h3>
           <div className="hook-box">
             <span>Hook</span>
             <blockquote>“{ad.hook}”</blockquote>
           </div>
+          <div className="flag-row" style={{ marginTop: "10px" }}>
+            <span className={flags.isOffer ? "flag-on" : "flag-off"}>Offer: {flags.isOffer}</span>
+            <span className={flags.isPromo ? "flag-on" : "flag-off"}>Promo: {flags.isPromo}</span>
+            <span className={flags.isProblemSolution ? "flag-on" : "flag-off"}>Problem–Solution: {flags.isProblemSolution}</span>
+          </div>
           <div className="score-row">
             <div>
               <span>Hook score</span>
               <strong>
-                {ad.score.toFixed(1)}
-                <small>/10</small>
+                {hook100}
+                <small>/100</small>
               </strong>
             </div>
             <div>
@@ -196,7 +230,7 @@ function Breakdown({ ad, run }: { ad: Creative; run: Scan }) {
               ["Format", formatLabel(ad.format)],
               ["Durability", ad.durability],
               ["Claim risk", risk],
-              ["CTA", ad.cta],
+              ["CTA & Grade", `${ad.cta} (${ctaGrade})`],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -210,10 +244,11 @@ function Breakdown({ ad, run }: { ad: Creative; run: Scan }) {
           <p>{ad.why}</p>
         </section>
       </div>
-      <Adaptation ad={ad} />
+      <Adaptation ad={ad} competitorBrand={ad.brand || run.brand} />
     </>
   )
 }
+
 export function DeepDive({
   ad,
   run,

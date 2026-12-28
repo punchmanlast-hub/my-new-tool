@@ -12,14 +12,25 @@ export type Platform = "meta" | "google" | "both"
 export type Format = "video" | "image" | "carousel"
 export type AdLimit = 50 | 100 | 250
 export type SortKey = "longevity" | "hook" | "newest"
+export type ScanSource = "apify-live" | "supabase-cache" | "demo-fallback" | "bundled-sample"
+export type AlertFilter = "all" | "winner" | "scaling" | "active"
+
+export interface BinaryFlags {
+  isOffer: 0 | 1
+  isPromo: 0 | 1
+  isProblemSolution: 0 | 1
+}
 
 export const countries = {
   US: "United States",
   PK: "Pakistan",
   MX: "Mexico",
   IN: "India",
+  GB: "United Kingdom",
+  AE: "United Arab Emirates",
 } as const
 export type Country = keyof typeof countries
+
 export interface ScanInput {
   brand: string
   sourceUrl?: string
@@ -27,13 +38,10 @@ export interface ScanInput {
   platform: Platform
   limit: AdLimit
 }
-export interface Scan extends ScanInput {
-  id: string
-  createdAt: number
-  completedAt?: number
-}
+
 export interface Creative {
   id: string
+  brand?: string
   title: string
   art: [string, string]
   platform: Exclude<Platform, "both">
@@ -48,6 +56,7 @@ export interface Creative {
   category: Category
   hook: string
   score: number
+  hookScore100?: number
   offer: string
   strength: number
   durability: string
@@ -55,46 +64,76 @@ export interface Creative {
   why: string
   copy: string
   cta: string
+  ctaGrade?: "A+" | "A" | "B" | "C"
+  binaryFlags?: BinaryFlags
   variations: [string, string, string]
+}
+
+export interface Scan extends ScanInput {
+  id: string
+  createdAt: number
+  completedAt?: number
+  status?: "running" | "done" | "failed"
+  source?: ScanSource
+  supabaseSaved?: boolean
+  errorMessage?: string
+  ads?: Creative[]
 }
 
 export const stages = [
   {
     title: "Scraping Ads (Apify)",
-    detail: "Read the sample library for the selected platform.",
+    detail: "Fetch competitor creatives or check 24h Supabase cache.",
   },
   {
-    title: "Downloading Creatives",
-    detail: "Prepare bundled image, carousel and video previews.",
+    title: "Preparing Creatives",
+    detail: "Normalize ad formats, copy, CTAs, and creative previews.",
   },
   {
     title: "Categorizing (Decision Model)",
-    detail: "Assign the sample ads to creative categories.",
+    detail: "Run binary classification (Offer, Promo, Problem–Solution).",
   },
   {
     title: "Scoring Hooks & Offers",
-    detail: "Load the example hook, offer and CTA breakdowns.",
+    detail: "Calculate 0–100 Hook Score, Offer strength, and CTA grade.",
   },
   {
     title: "Ready",
-    detail: "Explore the results and open a creative for a closer look.",
+    detail: "Explore results, export CSV, or adapt hooks with Gemini AI.",
   },
 ] as const
 
 export function stageIndex(run: Scan, now: number) {
-  if (run.completedAt !== undefined) return stages.length - 1
-  return Math.min(
-    stages.length - 1,
-    Math.max(0, Math.floor((now - run.createdAt) / 1600)),
-  )
+  if (run.status === "done" || run.completedAt !== undefined) return stages.length - 1
+  if (run.status === "failed") return stages.length - 1
+  const elapsedStep = Math.max(0, Math.floor((now - run.createdAt) / 900))
+  // While waiting for live API response, hold at step 3 ("Scoring Hooks & Offers")
+  if (run.status === "running") {
+    return Math.min(stages.length - 2, elapsedStep)
+  }
+  return Math.min(stages.length - 1, elapsedStep)
 }
+
 export const platformLabel = (p: Platform) =>
   ({ both: "Both platforms", meta: "Meta", google: "Google" })[p]
+
 export const formatLabel = (f: Format) =>
   ({ image: "Static", carousel: "Carousel", video: "Video" })[f]
+
+export const sourceLabel = (s?: ScanSource) =>
+  ({
+    "apify-live": "Apify Live",
+    "supabase-cache": "Supabase 24h Cache",
+    "demo-fallback": "Demo Fallback",
+    "bundled-sample": "Bundled Sample",
+  })[s ?? "bundled-sample"]
+
 export const isWinner = (ad: Creative) => ad.active && ad.days >= 60
+export const isScaling = (ad: Creative) => ad.active && ad.days >= 21 && ad.days < 60
+
 export const startDate = (run: Scan, ad: Creative) =>
   new Date(run.createdAt - ad.startedDaysAgo * 86400000)
+
 export const dateLabel = (date: Date | number) =>
   new Intl.DateTimeFormat("en-US", {
     month: "short",
