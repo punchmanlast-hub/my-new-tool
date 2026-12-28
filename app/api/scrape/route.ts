@@ -14,14 +14,16 @@ interface ScrapeRequest {
 }
 
 async function runApifyActor(actorId: string, token: string, input: Record<string, unknown>) {
-  const url = `https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&timeout=45`
+  const safeActorId = actorId.replace("/", "~")
+  const url = `https://api.apify.com/v2/acts/${safeActorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&timeout=55`
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   })
   if (!res.ok) {
-    throw new Error(`Apify actor ${actorId} failed (${res.status})`)
+    const detail = await res.text().catch(() => "")
+    throw new Error(`Apify actor ${actorId} failed (${res.status}): ${detail.slice(0, 180)}`)
   }
   const items = await res.json()
   return Array.isArray(items) ? items : []
@@ -75,85 +77,18 @@ function normalizeApifyItems(items: Record<string, unknown>[], platform: "meta" 
   })
 }
 
-function buildDemoAds(brand: string, platform: "meta" | "google" | "both"): RawAdInput[] {
-  const all: RawAdInput[] = [
-    {
-      brand,
-      platform: "meta",
-      format: "video",
-      headline: `Stop wasting money on weak alternatives — try ${brand}`,
-      primaryText: `Tired of paying full price? Get 25% OFF your first ${brand} starter kit today with our 30-day money-back guarantee.`,
-      cta: "Claim 25% Off",
-      daysActive: 78,
-      active: true,
-    },
-    {
-      brand,
-      platform: "google",
-      format: "image",
-      headline: `${brand} Flash Sale: Free Shipping Today Only`,
-      primaryText: `Save $40 on our #1 best-seller rated 4.9 stars by 12,000+ customers. Limited-time bundle deal ends tonight.`,
-      cta: "Shop Now",
-      daysActive: 41,
-      active: true,
-    },
-    {
-      brand,
-      platform: "meta",
-      format: "carousel",
-      headline: `Why 10,000+ buyers switched to ${brand}`,
-      primaryText: `Struggling with slow results? Finally fix the problem in 7 days without expensive add-ons.`,
-      cta: "Try Risk-Free",
-      daysActive: 64,
-      active: true,
-    },
-    {
-      brand,
-      platform: "google",
-      format: "image",
-      headline: `Introducing the new ${brand} v2 Edition`,
-      primaryText: `Meet the upgraded ${brand} lineup engineered for faster daily performance. Order today for priority dispatch.`,
-      cta: "Discover Now",
-      daysActive: 28,
-      active: true,
-    },
-    {
-      brand,
-      platform: "meta",
-      format: "video",
-      headline: `How our founder built ${brand} from one prototype`,
-      primaryText: `Our story started because we were frustrated by overpriced options. See why 18,000+ customers trust ${brand}.`,
-      cta: "Read Our Story",
-      daysActive: 19,
-      active: true,
-    },
-    {
-      brand,
-      platform: "google",
-      format: "image",
-      headline: `What actually happens after 30 days with ${brand}?`,
-      primaryText: `Rated 4.9 stars across 5,000+ verified reviews. See real customer results before the seasonal bonus ends.`,
-      cta: "Learn More",
-      daysActive: 11,
-      active: false,
-    },
-  ]
-  return all.filter((ad) => platform === "both" || ad.platform === platform)
-}
-
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as ScrapeRequest
     const brand = (body.brand || "").trim()
     const platform = body.platform || "both"
     const country = (body.country || "US").toUpperCase()
-    const limit = Math.min(Math.max(Number(body.limit || 50), 5), 250)
+    const limit = Math.min(Math.max(Number(body.limit || 20), 5), 100)
 
     if (!brand) {
       return NextResponse.json({ error: "Brand name is required." }, { status: 400 })
     }
 
-    // 1. Smart 24h Cache Check (saves Apify Free Tier credits)
     if (!body.forceRefresh) {
       const cached = await getCachedBrandScan(brand, platform)
       if (cached && cached.ads.length > 0) {
@@ -171,47 +106,36 @@ export async function POST(req: Request) {
 
     const token = process.env.APIFY_API_TOKEN
     if (!token) {
-      const demoScored = buildDemoAds(brand, platform).map((ad, i) => classifyAndScoreAd(ad, i))
-      const saveResult = await saveScanRunToSupabase({
-        brand,
-        sourceUrl: body.sourceUrl,
-        country,
-        platform,
-        limit,
-        ads: demoScored,
-      })
-
-      return NextResponse.json({
-        source: "demo-fallback",
-        brand,
-        platform,
-        total: demoScored.length,
-        ads: demoScored,
-        supabaseSaved: saveResult.saved,
-        message: "APIFY_API_TOKEN not set. Returned Decision-Model-scored ads. Add APIFY_API_TOKEN in Vercel / .env.local for live scraping.",
-      })
+      return NextResponse.json({ error: "APIFY_API_TOKEN is missing in Vercel." }, { status: 400 })
     }
 
-    // 2. Live Apify Free Tier Scrape
     const rawAds: RawAdInput[] = []
     if (platform === "meta" || platform === "both") {
       const metaActor = process.env.APIFY_META_ACTOR_ID || "apify/facebook-ads-scraper"
+      const fbUrl =
+        body.sourceUrl && body.sourceUrl.includes("facebook.com/ads/library")
+          ? body.sourceUrl
+          : `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${country}&q=${encodeURIComponent(brand)}&search_type=keyword_unordered&media_type=all`
+
       const metaItems = await runApifyActor(metaActor, token, {
-        searchTerms: [brand],
-        countryCode: country,
-        maxItems: limit,
+        startUrls: [{ url: fbUrl }],
+        resultsLimit: limit,
       })
       rawAds.push(...normalizeApifyItems(metaItems, "meta", brand))
     }
 
     if (platform === "google" || platform === "both") {
       const googleActor = process.env.APIFY_GOOGLE_ACTOR_ID || "parseforge/google-ads-scraper"
-      const googleItems = await runApifyActor(googleActor, token, {
-        query: brand,
-        country,
-        maxItems: limit,
-      })
-      rawAds.push(...normalizeApifyItems(googleItems, "google", brand))
+      try {
+        const googleItems = await runApifyActor(googleActor, token, {
+          query: brand,
+          country,
+          maxItems: limit,
+        })
+        rawAds.push(...normalizeApifyItems(googleItems, "google", brand))
+      } catch {
+        if (platform === "google") throw new Error("Google Ads actor failed. Try Meta platform.")
+      }
     }
 
     const scored = rawAds.map((ad, idx) => classifyAndScoreAd(ad, idx))
