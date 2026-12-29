@@ -3,6 +3,7 @@ import { classifyAndScoreAd, type RawAdInput } from "@/lib/decision-engine"
 import { getCachedBrandScan, saveScanRunToSupabase } from "@/lib/supabase"
 
 export const runtime = "nodejs"
+export const maxDuration = 60
 
 interface ScrapeRequest {
   brand: string
@@ -15,7 +16,7 @@ interface ScrapeRequest {
 
 async function runApifyActor(actorId: string, token: string, input: Record<string, unknown>) {
   const safeActorId = actorId.replace("/", "~")
-  const url = `https://api.apify.com/v2/acts/${safeActorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&timeout=55`
+  const url = `https://api.apify.com/v2/acts/${safeActorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&timeout=50`
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
     const brand = (body.brand || "").trim()
     const platform = body.platform || "both"
     const country = (body.country || "US").toUpperCase()
-    const limit = Math.min(Math.max(Number(body.limit || 20), 5), 100)
+    const limit = Math.min(Math.max(Number(body.limit || 10), 5), 10)
 
     if (!brand) {
       return NextResponse.json({ error: "Brand name is required." }, { status: 400 })
